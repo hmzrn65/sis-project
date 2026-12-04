@@ -17,13 +17,18 @@ concurrency:
 env:
   BUILD_DIR: build
 
+# The runner is pinned to Ubuntu 22.04, the same release as the runtime image.
+# The ubuntu-latest image moved to 26.04, whose libpqxx 7.10 has a static
+# destruction double free that aborts the process after main() returns.
+# Ubuntu 22.04 ships libpqxx 6.4.5, which is what the Docker image links.
+
 jobs:
   # ---------------------------------------------------------------------------
   # 1. Every shell script must be shellcheck clean.
   # ---------------------------------------------------------------------------
   shellcheck:
     name: shellcheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +44,7 @@ jobs:
   # ---------------------------------------------------------------------------
   build-and-test:
     name: build, unit and integration tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     services:
       postgres:
@@ -94,7 +99,7 @@ jobs:
   # ---------------------------------------------------------------------------
   docker-image:
     name: docker image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -112,7 +117,7 @@ jobs:
   # ---------------------------------------------------------------------------
   end-to-end:
     name: end-to-end orchestration
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     needs: [shellcheck, build-and-test]
     steps:
       - uses: actions/checkout@v4
