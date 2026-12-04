@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#
+# Run the SIS CLI inside the running application container.
+#
+# This is the only entry point a user needs:
+#
+#   ./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu
+#   ./sis list
+#   ./sis get --id 1001
+#   ./sis update --id 1001 --dept AI
+#   ./sis delete --id 1001
+#
+# The exit code is the one returned by the application inside the container.
+
+set -euo pipefail
+
+PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib.sh
+# shellcheck disable=SC1091  # lib.sh is linted separately in the same run
+source "${PROJECT_ROOT}/scripts/lib.sh"
+
+if ! container_running "${APP_CONTAINER_NAME}"; then
+  die "application container '${APP_CONTAINER_NAME}' is not running; run ./scripts/start.sh first"
+fi
+
+# The CLI reads its arguments only, never standard input, so stdin is not
+# forwarded. This matters when ./sis is called from a loop or a piped script:
+# "docker exec -i" would otherwise consume the caller's remaining input.
+exec docker exec "${APP_CONTAINER_NAME}" sis "$@"
