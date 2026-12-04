@@ -1,0 +1,13 @@
+.git
+.github
+build
+cmake-build-*
+.env
+.env.*
+docs
+scripts
+*.md
+!README.md
+logs
+*.log
+*.zip
