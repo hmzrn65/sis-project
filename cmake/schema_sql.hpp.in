@@ -1,0 +1,5 @@
+#pragma once
+
+namespace sis::db {
+inline constexpr const char* kSchemaSql = R"SIS(@SIS_SCHEMA_SQL@)SIS";
+}  // namespace sis::db
