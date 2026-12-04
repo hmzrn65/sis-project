@@ -50,5 +50,15 @@ target_compile_definitions(sis_core PUBLIC SIS_VERSION="${PROJECT_VERSION}")
 add_executable(sis src/main.cpp)
 target_link_libraries(sis PRIVATE sis_core)
 
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(sis_unit_tests tests/test_validation.cpp)
+  target_link_libraries(sis_unit_tests PRIVATE sis_core)
+  add_test(NAME unit COMMAND sis_unit_tests)
+
+  add_executable(sis_integration_tests tests/test_database.cpp)
+  target_link_libraries(sis_integration_tests PRIVATE sis_core)
+  add_test(NAME integration COMMAND sis_integration_tests)
+endif()
 
 install(TARGETS sis RUNTIME DESTINATION bin)
