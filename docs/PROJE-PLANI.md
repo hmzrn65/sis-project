@@ -1,9 +1,13 @@
-# Sistem Programlama Dönem Projesi — Uygulama Planı
+﻿# Sistem Programlama Dönem Projesi — Uygulama Planı
 
 > **Proje:** Docker konteynerlerinde çalışan, PostgreSQL'e bağlanan C++ CLI Öğrenci Bilgi Sistemi (SIS)
 > **Teslim:** 18 Aralık 2026 · **Sunum:** 22–29 Aralık 2026
 > **Çalışma biçimi:** Windows'ta kod + Git; Ubuntu VirtualBox VM'de Docker/build/test.
 > Bu belge canlı bir plandır; her hafta sonu güncellenip GitHub Wiki'ye taşınacaktır.
+>
+> **Uygulama notu (4 Aralık 2026):** Plan proje başında hazırlandı. GitHub hesabı
+> `hmzrn65`, Docker Hub hesabı `hmzrn` olarak kullanıldı; güncel durum README ve
+> `docs/weekly/` notlarındadır.
 
 ---
 
@@ -70,7 +74,7 @@ Ubuntu VM (VirtualBox)
    └── Docker network: sis-net (private bridge)
         ├── sis-db   postgres:16-alpine
         │     └── volume: sis-db-data  → /var/lib/postgresql/data
-        └── sis-app  <dockerhub-user>/sis-project-app:v1.0
+        └── sis-app  hmzrn/sis-project-app:v1.0
               └── ./sis ...  →  docker exec -i sis-app sis ...
 ```
 
@@ -409,7 +413,7 @@ Kolonlar: **Backlog → Ready → In Progress → Review → Done**
 
 - GitHub → Settings → Branches: `main` ve `develop` için “Require a pull request before merging”; en az 1 onay (self-review yorumu sayılmaz ama süreç kanıtı olur).
 - `v1.0` annotated tag + GitHub Release notları.
-- README'ye Docker Hub linki: `https://hub.docker.com/r/<dockerhub-user>/sis-project-app`.
+- README'ye Docker Hub linki: `https://hub.docker.com/r/hmzrn/sis-project-app`.
 
 ---
 
@@ -687,7 +691,7 @@ docker exec sis-app env SIS_INTEGRATION=1 sis_integration_tests
 1. **VM'i aç**, proje klasörüne gir, `bash scripts/check-env.sh` çalıştır, çıktıyı gönder.
 2. Şu bilgileri paylaş:
    - GitHub kullanıcı adı
-   - Docker Hub kullanıcı adı (yoksa birlikte açarız)
+   - Docker Hub kullanıcı adı: `hmzrn` (hesap açıldı)
    - Ad, soyad, öğrenci numarası (README/LICENSE/zip için)
    - Ubuntu sürümü (script çıktısında olacak)
 3. Eksik paketleri VM'e kuralım; `docker run hello-world` doğrulansın.
