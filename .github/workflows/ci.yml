@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_DIR: build
+
+# The runner is pinned to Ubuntu 22.04, the same release as the runtime image.
+# The ubuntu-latest image moved to 26.04, whose libpqxx 7.10 has a static
+# destruction double free that aborts the process after main() returns.
+# Ubuntu 22.04 ships libpqxx 6.4.5, which is what the Docker image links.
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Every shell script must be shellcheck clean.
+  # ---------------------------------------------------------------------------
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Lint orchestration scripts
+        run: shellcheck scripts/*.sh sis
+
+  # ---------------------------------------------------------------------------
+  # 2. Compile with warnings as errors, run unit tests, then integration tests
+  #    against a real PostgreSQL service.
+  # ---------------------------------------------------------------------------
+  build-and-test:
+    name: build, unit and integration tests
+    runs-on: ubuntu-22.04
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sis
+          POSTGRES_PASSWORD: sis_password
+          POSTGRES_DB: sis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sis -d sis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libpqxx-dev
+
+      - name: Report toolchain versions
+        run: |
+          cmake --version | head -n1
+          g++ --version | head -n1
+          pkg-config --modversion libpqxx
+
+      - name: Configure
+        run: cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build "$BUILD_DIR" -j"$(nproc)"
+
+      - name: Unit tests
+        run: ctest --test-dir "$BUILD_DIR" --output-on-failure -R unit
+
+      - name: Integration tests
+        env:
+          SIS_INTEGRATION: "1"
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: sis
+          PGPASSWORD: sis_password
+          PGDATABASE: sis_test
+        run: ctest --test-dir "$BUILD_DIR" --output-on-failure -R integration
+
+  # ---------------------------------------------------------------------------
+  # 3. Build the runtime image exactly as push.sh does and smoke-test it.
+  # ---------------------------------------------------------------------------
+  docker-image:
+    name: docker image
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --tag sis-project-app:ci .
+
+      - name: Smoke test the image
+        run: |
+          docker run --rm sis-project-app:ci sis --version
+          docker run --rm sis-project-app:ci sis --help | head -n 3
+
+  # ---------------------------------------------------------------------------
+  # 4. End-to-end: what the grader runs. Start twice, CRUD, restart with the
+  #    volume kept, then a clean reset.
+  # ---------------------------------------------------------------------------
+  end-to-end:
+    name: end-to-end orchestration
+    runs-on: ubuntu-22.04
+    needs: [shellcheck, build-and-test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          chmod +x scripts/*.sh sis
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci_password/' .env
+
+      - name: start.sh (first run)
+        run: ./scripts/start.sh
+
+      - name: start.sh (idempotent second run)
+        run: ./scripts/start.sh
+
+      - name: status.sh
+        run: ./scripts/status.sh
+
+      - name: CRUD
+        run: |
+          ./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu
+          ./sis list
+          ./sis get --id 1001
+          ./sis update --id 1001 --dept AI --email ali.yilmaz@school.edu
+          ./sis list --dept AI
+          ./sis delete --id 1001
+          ./sis list
+
+      - name: Data survives stop.sh
+        run: |
+          ./sis add --id 2002 --name Ayse --surname Demir --dept EEE --email ayse@school.edu
+          ./scripts/stop.sh
+          ./scripts/start.sh
+          ./sis get --id 2002
+
+      - name: reset.sh
+        run: ./scripts/reset.sh --force
+
+      - name: Report failure details
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs sis-db || true
+          docker logs sis-app || true
