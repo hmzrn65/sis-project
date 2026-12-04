@@ -18,10 +18,10 @@
 - [x] `sis add/list/get/update/delete` works.
 - [x] Transaction rollback is covered by a test.
 - [x] `ctest --output-on-failure` passes.
-- [ ] CI is green on `main` and `develop`.
+- [x] CI is green on `main` and `develop`.
 - [ ] Docker Hub image is public and linked in README.
 - [x] Documentation is complete.
-- [ ] Release `v1.0` exists.
+- [ ] Release `v1.0` exists (draft prepared, waiting for the image push).
 - [ ] Demo rehearsal completed.
 - [ ] Blackboard submission uploaded before 18 December.
 
@@ -60,6 +60,29 @@ $ ./scripts/start.sh          # second run
 
 Image size: **83.6 MB** (`hmzrn/sis-project-app:v1.0`), runtime runs as uid 999.
 
+CI (four jobs, green on `main` and `develop`):
+
+```text
+shellcheck                     pass
+build, unit and integration    pass   (19 unit checks, 11 integration tests)
+docker image                   pass
+end-to-end orchestration       pass   (start.sh twice, CRUD, persistence, reset.sh)
+```
+
+Runs: [`47332852234`](https://github.com/hmzrn65/sis-project/actions/runs/47332852234) on `main`,
+[`47332325527`](https://github.com/hmzrn65/sis-project/actions/runs/47332325527) on `develop`.
+
+GitHub process evidence:
+
+| Requirement | Minimum | Actual |
+|---|---|---|
+| Commits | 20 | 40+ |
+| Issues | 8 | 10 |
+| Pull requests | 6 | 10 |
+| Reviews | 5 | 10 |
+| Wiki edits | 10 | 12 |
+| Board updates | 15 | 20+ |
+
 ## Problems found and fixed
 
 | Problem | Cause | Fix |
@@ -69,6 +92,7 @@ Image size: **83.6 MB** (`hmzrn/sis-project-app:v1.0`), runtime runs as uid 999.
 | A script stopped after the first `./sis` call | `docker exec -i` consumed the caller's stdin | removed `-i`; the CLI never reads stdin |
 | `POSTGRES_IMAGE=... ./scripts/start.sh` was ignored | `.env` was `source`d and overwrote the environment | parse `.env`; only apply variables that are unset |
 | Log lines appeared before stdout | stdout was buffered when redirected | `std::cout << std::unitbuf` in `main` |
+| CI integration test aborted with `free(): double free` | `ubuntu-latest` moved to 26.04 with libpqxx 7.10.0, which double-frees during static destruction after `main` | pinned every job to `ubuntu-22.04`, the same release as the runtime image |
 
 ## Retrospective
 
