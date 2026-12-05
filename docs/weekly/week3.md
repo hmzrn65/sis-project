@@ -138,6 +138,8 @@ GitHub process evidence:
 
 ## Presentation
 
-- Slides: [`docs/presentation/SUNUM.md`](../presentation/SUNUM.md)
+- Slides (English, presented): [`SIS-Presentation-EN.pdf`](../presentation/SIS-Presentation-EN.pdf)
+- Slides (Turkish, study copy): [`SIS-Sunum-TR.pdf`](../presentation/SIS-Sunum-TR.pdf)
+- Slide notes: [`docs/presentation/SUNUM.md`](../presentation/SUNUM.md)
 - Demo script: [`docs/presentation/DEMO.md`](../presentation/DEMO.md)
 - Q&A notes: [`docs/presentation/QA.md`](../presentation/QA.md)
