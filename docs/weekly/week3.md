@@ -19,9 +19,9 @@
 - [x] Transaction rollback is covered by a test.
 - [x] `ctest --output-on-failure` passes.
 - [x] CI is green on `main` and `develop`.
-- [ ] Docker Hub image is public and linked in README.
+- [x] Docker Hub image is public and linked in README.
 - [x] Documentation is complete.
-- [ ] Release `v1.0` exists (draft prepared, waiting for the image push).
+- [x] Release `v1.0` exists.
 - [ ] Demo rehearsal completed.
 - [ ] Blackboard submission uploaded before 18 December.
 
@@ -72,15 +72,31 @@ end-to-end orchestration       pass   (start.sh twice, CRUD, persistence, reset.
 Runs: [`47332852234`](https://github.com/hmzrn65/sis-project/actions/runs/47332852234) on `main`,
 [`47332325527`](https://github.com/hmzrn65/sis-project/actions/runs/47332325527) on `develop`.
 
+Published image:
+
+```text
+$ ./scripts/push.sh
+==> Smoke-testing the image
+sis 1.0.0
+==> Pushing hmzrn/sis-project-app:v1.0
+v1.0: digest: sha256:da0dd4ec4fb27b00ac2e2710a78bf7a5afbfcf4a57425e6afba2b965b2d1cbe6 size: 1156
+==> Published: https://hub.docker.com/r/hmzrn/sis-project-app
+```
+
+- Docker Hub: <https://hub.docker.com/r/hmzrn/sis-project-app> (public, `is_private=false`)
+- Release: <https://github.com/hmzrn65/sis-project/releases/tag/v1.0>
+- Tag `v1.0` → `82217263`; image digest
+  `sha256:da0dd4ec4fb27b00ac2e2710a78bf7a5afbfcf4a57425e6afba2b965b2d1cbe6`.
+
 GitHub process evidence:
 
 | Requirement | Minimum | Actual |
 |---|---|---|
 | Commits | 20 | 40+ |
 | Issues | 8 | 10 |
-| Pull requests | 6 | 10 |
-| Reviews | 5 | 10 |
-| Wiki edits | 10 | 12 |
+| Pull requests | 6 | 11 |
+| Reviews | 5 | 11 |
+| Wiki edits | 10 | 13 |
 | Board updates | 15 | 20+ |
 
 ## Problems found and fixed
