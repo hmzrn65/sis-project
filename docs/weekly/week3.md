@@ -22,7 +22,7 @@
 - [x] Docker Hub image is public and linked in README.
 - [x] Documentation is complete.
 - [x] Release `v1.0` exists.
-- [ ] Demo rehearsal completed.
+- [x] Demo rehearsal completed.
 - [ ] Blackboard submission uploaded before 18 December.
 
 ## Evidence
@@ -72,6 +72,21 @@ end-to-end orchestration       pass   (start.sh twice, CRUD, persistence, reset.
 Runs: [`47332852234`](https://github.com/hmzrn65/sis-project/actions/runs/47332852234) on `main`,
 [`47332325527`](https://github.com/hmzrn65/sis-project/actions/runs/47332325527) on `develop`.
 
+Demo rehearsal (VM):
+
+```text
+start.sh, first run        1.3 s   stack already up, nothing recreated
+start.sh, second run       1.2 s   still nothing recreated
+reset.sh --force           2.1 s   containers, volume and network removed
+start.sh after reset       8.7 s   everything recreated, schema ready
+./sis get --id 9999                exit 3 (not found)
+bad email                          exit 2 (validation)
+duplicate id                       exit 5 (conflict)
+missing --email flag               exit 2 (usage)
+stop.sh + start.sh                 exit 0, the row was still there
+delete + get                       exit 0, then exit 3
+```
+
 Published image:
 
 ```text
@@ -94,9 +109,9 @@ GitHub process evidence:
 |---|---|---|
 | Commits | 20 | 40+ |
 | Issues | 8 | 10 |
-| Pull requests | 6 | 11 |
-| Reviews | 5 | 11 |
-| Wiki edits | 10 | 13 |
+| Pull requests | 6 | 13 |
+| Reviews | 5 | 12 |
+| Wiki edits | 10 | 15 |
 | Board updates | 15 | 20+ |
 
 ## Problems found and fixed

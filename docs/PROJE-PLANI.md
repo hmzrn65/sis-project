@@ -588,41 +588,41 @@ Hepsi çalışıyorsa ortam hazır.
 ## 9. Definition of Done (Teslim Kontrol Listesi)
 
 ### Teknik
-- [ ] `./scripts/start.sh` temiz VM'de çalışıyor.
-- [ ] Aynı script ikinci kez hatasız çalışıyor (idempotent).
-- [ ] `./sis add/list/get/update/delete` çalışıyor.
-- [ ] `./scripts/stop.sh` container'ları ve network'ü kaldırıyor; volume kalıyor.
-- [ ] `stop → start` sonrası veri duruyor.
-- [ ] `./scripts/reset.sh` volume'ü siliyor; `start` temiz DB kuruyor.
-- [ ] `./scripts/status.sh` anlamlı çıktı veriyor.
-- [ ] `shellcheck scripts/*.sh sis` temiz.
-- [ ] `ctest` / test komutu tüm testleri geçiyor.
-- [ ] Transaction rollback testi kanıtlı.
-- [ ] `docker-compose.yml` **yok**.
+- [x] `./scripts/start.sh` temiz VM'de çalışıyor.
+- [x] Aynı script ikinci kez hatasız çalışıyor (idempotent).
+- [x] `./sis add/list/get/update/delete` çalışıyor.
+- [x] `./scripts/stop.sh` container'ları ve network'ü kaldırıyor; volume kalıyor.
+- [x] `stop → start` sonrası veri duruyor.
+- [x] `./scripts/reset.sh` volume'ü siliyor; `start` temiz DB kuruyor.
+- [x] `./scripts/status.sh` anlamlı çıktı veriyor.
+- [x] `shellcheck scripts/*.sh sis` temiz.
+- [x] `ctest` / test komutu tüm testleri geçiyor.
+- [x] Transaction rollback testi kanıtlı.
+- [x] `docker-compose.yml` **yok**.
 
 ### GitHub / CI
-- [ ] 20+ anlamlı commit.
-- [ ] 8+ issue (açılıp kapanmış).
-- [ ] 6+ PR (merge edilmiş).
-- [ ] 5+ review/self-review yorumu.
-- [ ] 10+ wiki düzenlemesi.
-- [ ] 15+ project board hareketi.
-- [ ] `main`, `develop`, `feature/*` branch düzeni.
-- [ ] GitHub Actions son run **yeşil**.
-- [ ] `v1.0` tag + release.
+- [x] 20+ anlamlı commit.
+- [x] 8+ issue (açılıp kapanmış).
+- [x] 6+ PR (merge edilmiş).
+- [x] 5+ review/self-review yorumu.
+- [x] 10+ wiki düzenlemesi.
+- [x] 15+ project board hareketi.
+- [x] `main`, `develop`, `feature/*` branch düzeni.
+- [x] GitHub Actions son run **yeşil**.
+- [x] `v1.0` tag + release.
 
 ### Docker Hub / Doküman
-- [ ] Public `sis-project-app:v1.0` ve `latest`.
-- [ ] README'de Docker Hub linki.
-- [ ] README.md, INSTALL.md, MANUAL.md eksiksiz.
-- [ ] `.env.example` var; gerçek `.env` commit'lenmemiş.
-- [ ] LICENSE ve `.gitignore` var.
+- [x] Public `sis-project-app:v1.0` ve `latest`.
+- [x] README'de Docker Hub linki.
+- [x] README.md, INSTALL.md, MANUAL.md eksiksiz.
+- [x] `.env.example` var; gerçek `.env` commit'lenmemiş.
+- [x] LICENSE ve `.gitignore` var.
 
 ### Teslim / Sunum
 - [ ] Zip adı: `OGRENCI_NO - AD - SOYAD.zip`.
 - [ ] Blackboard'a 18 Aralık'a kadar yüklendi.
-- [ ] Sunum slaytları + demo script + Q&A hazır.
-- [ ] Demo provası yapıldı; yedek plan var.
+- [x] Sunum slaytları + demo script + Q&A hazır.
+- [x] Demo provası yapıldı; yedek plan var.
 - [ ] 22–29 Aralık sunumuna katılım.
 
 ---
