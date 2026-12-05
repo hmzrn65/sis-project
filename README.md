@@ -5,6 +5,7 @@ PostgreSQL. Two containers, a private network, a named volume and plain Bash
 orchestration — no `docker-compose`.
 
 [![CI](https://github.com/hmzrn65/sis-project/actions/workflows/ci.yml/badge.svg)](https://github.com/hmzrn65/sis-project/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hmzrn65/sis-project?label=release)](https://github.com/hmzrn65/sis-project/releases/tag/v1.0)
 [![Docker Hub](https://img.shields.io/badge/docker%20hub-hmzrn%2Fsis--project--app-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/hmzrn/sis-project-app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -117,6 +118,10 @@ The public image is published on Docker Hub:
 ```bash
 docker pull hmzrn/sis-project-app:v1.0
 ```
+
+- **Digest:** `sha256:da0dd4ec4fb27b00ac2e2710a78bf7a5afbfcf4a57425e6afba2b965b2d1cbe6`
+- **Compressed size:** 31.8 MB (83.6 MB on disk)
+- **Release:** <https://github.com/hmzrn65/sis-project/releases/tag/v1.0>
 
 `./scripts/push.sh` builds the image, smoke-tests it and pushes both `v1.0`
 and `latest`.
