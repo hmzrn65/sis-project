@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Student Information System — CENG 303 Term Project</title>
+<link rel="stylesheet" href="slides.css">
+</head>
+<body>
+
+<!-- 01 -->
+<section class="slide title-slide">
+  <div class="title-grid">
+    <div>
+      <div class="kicker">CENG 303 · System Programming · Term Project</div>
+      <h1 class="hero">Student<br>Information<br>System</h1>
+      <p class="hero-sub">A Dockerized C++17 command-line application, backed by PostgreSQL and orchestrated with plain Bash.</p>
+      <div class="meta">
+        <div><span>Student</span><strong>Hamza EREN</strong></div>
+        <div><span>Number</span><strong>240304304</strong></div>
+        <div><span>Date</span><strong>December 2026</strong></div>
+      </div>
+      <div class="title-foot">github.com/hmzrn65/sis-project &nbsp;·&nbsp; hub.docker.com/r/hmzrn/sis-project-app</div>
+    </div>
+    <div class="terminal">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>sis — bash</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/start.sh
+<span class="t-green">==&gt;</span> PostgreSQL is ready
+<span class="t-green">==&gt;</span> SIS is ready.
+
+<span class="t-muted">$</span> ./sis list
+<span class="t-blue">ID</span>    <span class="t-blue">NAME</span>          <span class="t-blue">DEPARTMENT</span>
+1001  Ali Yilmaz    CSE
+1002  Zeynep Kaya   AI</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="slide">
+  <div class="kicker">The task</div>
+  <h2 class="title">What the assignment actually asked for</h2>
+  <p class="lead">Build a student record system — but make the environment part of the problem, not an afterthought.</p>
+
+  <div class="cols">
+    <div>
+      <h3 class="subhead">Hard constraints</h3>
+      <ul class="checklist">
+        <li>Two containers: the official PostgreSQL image and my own C++ application.</li>
+        <li>A private network; the database port is never published to the host.</li>
+        <li>A named volume so the data survives a normal stop.</li>
+        <li>No <code>docker-compose.yml</code> — the orchestration must be written by hand.</li>
+        <li>Five Bash scripts: <code>start</code>, <code>stop</code>, <code>reset</code>, <code>status</code>, <code>push</code>.</li>
+        <li><code>start.sh</code> must be idempotent and wait for PostgreSQL with <code>pg_isready</code>.</li>
+      </ul>
+    </div>
+    <div class="goal-stack">
+      <div class="card accent">
+        <h3>Reproducible</h3>
+        <p>One command from a clean Ubuntu VM. No manual SQL, no hidden setup steps.</p>
+      </div>
+      <div class="card accent">
+        <h3>Safe</h3>
+        <p>Validation in the application and <code>CHECK</code> constraints in the database. Writes run in transactions.</p>
+      </div>
+      <div class="card accent">
+        <h3>Testable</h3>
+        <p>Unit tests without a database, integration tests against real PostgreSQL, and an end-to-end CI job.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="pullquote">“The interesting part was not the CRUD. It was making the environment behave.”</div>
+  <div class="acceptance">
+    <span class="label">acceptance checks</span>
+    <span class="item">start twice</span>
+    <span class="item">CRUD works</span>
+    <span class="item">stop → start keeps data</span>
+    <span class="item">reset is clean</span>
+    <span class="item">shellcheck passes</span>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">02 / 15</span></div>
+</section>
+
+<!-- 03 -->
+<section class="slide">
+  <div class="kicker">Design</div>
+  <h2 class="title">Three decisions that shaped the project</h2>
+  <p class="lead">I made these choices early, and they explain most of the code you will see.</p>
+
+  <div class="decision-grid">
+    <div class="decision">
+      <div class="dnum">01</div>
+      <h3>A long-lived app container</h3>
+      <p>Started once with <code>sleep infinity</code>; every command runs through <code>docker exec</code>. No container startup in the CRUD loop, and <code>start.sh</code> stays naturally idempotent.</p>
+    </div>
+    <div class="decision">
+      <div class="dnum">02</div>
+      <h3>No Compose</h3>
+      <p>The assignment forbade it. Writing the orchestration in Bash forced me to understand networks, volumes, health checks and cleanup instead of hiding them behind YAML.</p>
+    </div>
+    <div class="decision">
+      <div class="dnum">03</div>
+      <h3>The database stays private</h3>
+      <p>Only the application container can reach <code>sis-db</code> over <code>sis-net</code>. There is no host port for PostgreSQL, so the only way in is through the CLI.</p>
+    </div>
+  </div>
+
+  <div class="note"><b>Trade-off:</b> a long-lived container uses a little memory while it is idle. For a CLI tool and a live demo, the faster commands are worth it.</div>
+  <div class="acceptance">
+    <span class="label">what it buys</span>
+    <span class="item">fast commands</span>
+    <span class="item">no host database port</span>
+    <span class="item">one volume to back up</span>
+    <span class="item">no hidden YAML</span>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">03 / 15</span></div>
+</section>
+
+<!-- 04 -->
+<section class="slide">
+  <div class="kicker">Architecture</div>
+  <h2 class="title">How the pieces fit together</h2>
+  <p class="lead">Two containers, one private network, one named volume. Every arrow was wired by hand.</p>
+
+  <div class="arch">
+    <div class="node host">
+      <div class="node-label">Host</div>
+      <h3>Your terminal</h3>
+      <p><code>./sis</code> wrapper<br><code>scripts/*.sh</code></p>
+    </div>
+    <div class="arch-link"><span>docker exec</span><div class="line"></div></div>
+    <div class="network">
+      <div class="network-label">private bridge network · sis-net</div>
+      <div class="net-grid">
+        <div class="node app">
+          <div class="node-label">Container 1</div>
+          <h3>sis-app</h3>
+          <p>C++17 binary<br>libpqxx 6.4.5<br><code>PGHOST=sis-db</code></p>
+        </div>
+        <div class="arch-link"><span>libpq</span><div class="line"></div></div>
+        <div class="node db">
+          <div class="node-label">Container 2</div>
+          <h3>sis-db</h3>
+          <p>postgres:16-alpine<br>no published host port</p>
+          <div class="volume">volume · sis-db-data</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arch-notes">
+    <div><span class="dotmark"></span>The wrapper keeps the host clean; the binary only runs inside the image.</div>
+    <div><span class="dotmark"></span><code>db/schema.sql</code> is embedded at build time and created on first use.</div>
+    <div><span class="dotmark"></span><code>stop.sh</code> keeps the volume; only <code>reset.sh</code> deletes it.</div>
+  </div>
+  <div class="path">
+    <span class="label">request path</span>
+    <span class="item">./sis add</span><span class="arrow">→</span>
+    <span class="item">wrapper</span><span class="arrow">→</span>
+    <span class="item">docker exec</span><span class="arrow">→</span>
+    <span class="item">sis-app</span><span class="arrow">→</span>
+    <span class="item">libpq</span><span class="arrow">→</span>
+    <span class="item">sis-db</span><span class="arrow">→</span>
+    <span class="item">volume</span>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">04 / 15</span></div>
+</section>
+
+<!-- 05 -->
+<section class="slide">
+  <div class="kicker">Orchestration</div>
+  <h2 class="title"><code>start.sh</code> is the acceptance test</h2>
+  <p class="lead">The second run is the one that matters: it must change nothing and still leave a working stack.</p>
+
+  <div class="cols cols-55-45">
+    <div>
+      <h3 class="subhead">The six steps</h3>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><div class="txt">Create the network; skip if it already exists.</div></div>
+        <div class="step"><div class="n">2</div><div class="txt">Create or start <code>sis-db</code> with the named volume.</div></div>
+        <div class="step"><div class="n">3</div><div class="txt">Wait for <code>pg_isready</code>, up to 60 seconds.</div></div>
+        <div class="step"><div class="n">4</div><div class="txt">Build the image only if it is missing.</div></div>
+        <div class="step"><div class="n">5</div><div class="txt">Create or start <code>sis-app</code>.</div></div>
+        <div class="step"><div class="n">6</div><div class="txt">Run <code>sis init</code> so the schema is ready.</div></div>
+      </div>
+      <div class="script-row">
+        <span class="pill">stop.sh · keeps volume</span>
+        <span class="pill amber">reset.sh · deletes volume</span>
+        <span class="pill">status.sh · read-only</span>
+        <span class="pill">push.sh · build + smoke + push</span>
+      </div>
+    </div>
+    <div class="terminal small" style="align-self:start;">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>second run</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/start.sh
+<span class="t-green">==&gt;</span> Network sis-net already exists
+<span class="t-green">==&gt;</span> Database container sis-db is already running
+<span class="t-green">==&gt;</span> PostgreSQL is ready
+<span class="t-green">==&gt;</span> Application image ... already exists
+<span class="t-green">==&gt;</span> Application container sis-app is already running
+<span class="t-green">==&gt;</span> SIS is ready. Try: ./sis list
+
+<span class="t-muted">$</span> ./sis list
+<span class="t-blue">ID</span>    <span class="t-blue">NAME</span>          <span class="t-blue">DEPARTMENT</span>
+1001  Ali Yilmaz    CSE
+1002  Zeynep Kaya   AI</pre>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>Every step checks before it acts.</b> That is the whole idempotency story — no flags, no “already initialized” state file.</div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">05 / 15</span></div>
+</section>
+
+<!-- 06 -->
+<section class="slide">
+  <div class="kicker">The application</div>
+  <h2 class="title">Small layers, one job each</h2>
+  <p class="lead">The split is not decoration: it is what makes the validation tests run without a database.</p>
+
+  <div class="cols cols-60-40">
+    <div>
+      <div class="layer-stack">
+        <div class="layer"><span class="idx">01</span><div><h3>CLI</h3><p>Parse flags, print help</p></div><code>cli.cpp</code></div>
+        <div class="layer"><span class="idx">02</span><div><h3>Application</h3><p>Dispatch commands</p></div><code>app.cpp</code></div>
+        <div class="layer"><span class="idx">03</span><div><h3>Validation</h3><p>Names, IDs, email rules</p></div><code>validation.cpp</code></div>
+        <div class="layer"><span class="idx">04</span><div><h3>Database</h3><p>libpqxx, transactions</p></div><code>database.cpp</code></div>
+        <div class="layer"><span class="idx">05</span><div><h3>Logger</h3><p>UTC timestamps, levels</p></div><code>logger.cpp</code></div>
+        <div class="layer"><span class="idx">06</span><div><h3>Model &amp; errors</h3><p>Record and exit codes</p></div><code>student.hpp</code></div>
+      </div>
+    </div>
+    <div>
+      <div class="codeblock"><span class="com">// Every write is one transaction.</span>
+<span class="type">pqxx::work</span> tx{conn};
+tx.exec_params(
+  <span class="str">"UPDATE students SET department = $1 WHERE id = $2"</span>,
+  department, id);
+tx.commit();</div>
+      <div class="note" style="margin-top:11px;">Because validation never touches the database, <b>19 unit tests run in milliseconds</b>. Only the database layer needs PostgreSQL.</div>
+      <div class="card accent" style="margin-top:15px;">
+        <h3>Why this split?</h3>
+        <p>The CLI never touches libpq, and the database layer never parses a flag. Each piece can be tested on its own.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">06 / 15</span></div>
+</section>
+
+<!-- 07 -->
+<section class="slide">
+  <div class="kicker">Data</div>
+  <h2 class="title">The database is the last line of defence</h2>
+  <p class="lead">The CLI gives a clear error. The schema still protects the data if something else writes to it.</p>
+
+  <div class="cols cols-55-45">
+    <div class="codeblock"><span class="kw">CREATE TABLE IF NOT EXISTS</span> students (
+  id          BIGINT       PRIMARY KEY <span class="type">CHECK</span> (id &gt; 0),
+  name        VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(name)) &gt; 0),
+  surname     VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(surname)) &gt; 0),
+  department  VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(department)) &gt; 0),
+  email       VARCHAR(254) <span class="kw">NOT NULL UNIQUE</span>
+              <span class="type">CHECK</span> (position(<span class="str">'@'</span> IN email) &gt; 1),
+  created_at  TIMESTAMPTZ  <span class="kw">NOT NULL DEFAULT</span> now(),
+  updated_at  TIMESTAMPTZ  <span class="kw">NOT NULL DEFAULT</span> now()
+);</div>
+    <div>
+      <h3 class="subhead">Two layers of validation</h3>
+      <ul class="checklist">
+        <li><b>Application:</b> trim, length, control characters, email shape and domain, positive ID.</li>
+        <li><b>Database:</b> <code>NOT NULL</code>, <code>CHECK</code>, <code>UNIQUE</code>, primary key.</li>
+        <li><b>Why both?</b> The CLI can explain the problem; the database guarantees it.</li>
+      </ul>
+      <div class="note" style="margin-top:13px;"><code>db/schema.sql</code> is the single source of truth. It is embedded into the binary, and <code>ensure_schema()</code> runs on every command — first use creates the table, later runs are no-ops.</div>
+    </div>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">07 / 15</span></div>
+</section>
+
+<!-- 08 -->
+<section class="slide">
+  <div class="kicker">Failure is a feature</div>
+  <h2 class="title">Errors that scripts can act on</h2>
+  <p class="lead">A missing student is not a crash. It is a predictable result with its own exit code.</p>
+
+  <div class="code-grid">
+    <div class="code-chip"><div class="n">0</div><div><h3>Success</h3><p>Command completed.</p></div></div>
+    <div class="code-chip"><div class="n">2</div><div><h3>Usage / validation</h3><p>Bad email, missing flag.</p></div></div>
+    <div class="code-chip"><div class="n">3</div><div><h3>Not found</h3><p>No student with that ID.</p></div></div>
+    <div class="code-chip"><div class="n">4</div><div><h3>Database</h3><p>Connection or SQL failure.</p></div></div>
+    <div class="code-chip"><div class="n">5</div><div><h3>Conflict</h3><p>Duplicate ID or email.</p></div></div>
+    <div class="code-chip"><div class="n">1</div><div><h3>Unexpected</h3><p>Anything I did not catch.</p></div></div>
+  </div>
+
+  <div class="cols cols-55-45" style="margin-top:14px;">
+    <div class="terminal small">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>exit codes</span></div>
+      <pre><span class="t-muted">$</span> ./sis get --id 9999
+<span class="t-red">error:</span> student not found: 9999
+
+<span class="t-muted">$</span> echo $?
+3</pre>
+    </div>
+    <div>
+      <p class="small" style="font-size:13.5px; line-height:1.45; color:var(--muted); margin:4px 0 0;">Bash and CI can branch on the number instead of parsing English text. A duplicate row returns <b>5</b>; an unreachable database returns <b>4</b>; a bad email returns <b>2</b>.</p>
+      <div class="note" style="margin-top:12px;">The same rules are used by the integration tests, so the exit codes are part of the contract, not an accident.</div>
+    </div>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">08 / 15</span></div>
+</section>
+
+<!-- 09 -->
+<section class="slide">
+  <div class="kicker">Tests</div>
+  <h2 class="title">What I actually verified</h2>
+  <p class="lead">Unit tests check the rules. Integration tests check the SQL against a real PostgreSQL instance.</p>
+
+  <div class="test-grid">
+    <div class="test-card">
+      <div class="num">19</div>
+      <h3>Unit tests — no database</h3>
+      <ul>
+        <li>ID rules: positive, numeric, within range.</li>
+        <li>Names and department: empty, length, control characters.</li>
+        <li>Email syntax, domain and normalisation.</li>
+        <li>Trimming and case handling.</li>
+      </ul>
+    </div>
+    <div class="test-card">
+      <div class="num">11</div>
+      <h3>Integration tests — real PostgreSQL</h3>
+      <ul>
+        <li>Schema idempotency and add/get.</li>
+        <li>Listing and department filter.</li>
+        <li>Partial update and delete.</li>
+        <li>Duplicate ID and duplicate email.</li>
+        <li>Rollback after a failed insert.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="cols cols-55-45" style="margin-top:13px;">
+    <div class="terminal small">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>test run</span></div>
+      <pre><span class="t-muted">$</span> ctest --test-dir build --output-on-failure
+100% tests passed, 0 tests failed out of 19
+
+<span class="t-muted">$</span> SIS_INTEGRATION=1 ./build/sis_integration_tests
+<span class="t-green">11/11 tests passed.</span></pre>
+    </div>
+    <div class="note" style="margin-top:0;">The rollback test is my favourite: I force a failing insert and then check that the row count did not change. That is the test that proves the transaction is real.</div>
+  </div>
+  <div class="note" style="margin-top:13px;"><b>Not tested yet:</b> concurrent writers, connection loss mid-transaction, or load. For this scope I stopped at correctness — and I would add those before calling it production-ready.</div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">09 / 15</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Continuous integration</div>
+  <h2 class="title">Four jobs on every push</h2>
+  <p class="lead">The pipeline repeats what the grader will do: build it, test it, run it, and break it on purpose.</p>
+
+  <div class="pipeline">
+    <div class="pipe"><div class="num">JOB 01</div><h3>shellcheck</h3><p>Every script on every push.</p></div>
+    <div class="pipe"><div class="num">JOB 02</div><h3>build &amp; test</h3><p>Compile, 19 unit tests and 11 integration tests against PostgreSQL.</p></div>
+    <div class="pipe"><div class="num">JOB 03</div><h3>docker image</h3><p>Build the image and run a smoke test.</p></div>
+    <div class="pipe"><div class="num">JOB 04</div><h3>end-to-end</h3><p>start twice, CRUD, stop/start persistence, reset.</p></div>
+  </div>
+
+  <div class="cols cols-60-40" style="margin-top:16px;">
+    <div class="card amber">
+      <h3>Why pin Ubuntu 22.04?</h3>
+      <p><code>ubuntu-latest</code> moved to 26.04 with libpqxx 7.10. The binary double-freed during static destruction after <code>main()</code>. Pinning to 22.04 matches the runtime image — libpqxx 6.4.5 — and keeps CI honest instead of hiding the difference.</p>
+    </div>
+    <div>
+      <div class="badge"><span class="dot green"></span> CI green on main and develop</div>
+      <p class="small" style="margin-top:11px; color:var(--muted);">Latest main run: <code>47529686154</code><br>Workflow: <code>.github/workflows/ci.yml</code></p>
+    </div>
+  </div>
+  <div class="takeaway"><b>The badge is not decoration.</b> A red job blocks the merge, and the e2e job runs the exact commands from the demo.</div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">10 / 15</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Process</div>
+  <h2 class="title">The repository is part of the deliverable</h2>
+  <p class="lead">The code is the product. The history shows how it was built — and that I can work in small, reviewable steps.</p>
+
+  <div class="flow">
+    <span class="chip">Issue</span><span class="arrow">→</span>
+    <span class="chip">feature/*</span><span class="arrow">→</span>
+    <span class="chip">Pull request</span><span class="arrow">→</span>
+    <span class="chip">Review</span><span class="arrow">→</span>
+    <span class="chip">develop</span><span class="arrow">→</span>
+    <span class="chip">main</span><span class="arrow">→</span>
+    <span class="chip">v1.0</span>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="num">46</div><div class="lbl">Commits</div></div>
+    <div class="stat"><div class="num">10</div><div class="lbl">Issues</div></div>
+    <div class="stat"><div class="num">12</div><div class="lbl">Pull requests</div></div>
+    <div class="stat"><div class="num">12</div><div class="lbl">Reviews</div></div>
+    <div class="stat"><div class="num">15</div><div class="lbl">Wiki commits</div></div>
+    <div class="stat"><div class="num">20+</div><div class="lbl">Board moves</div></div>
+  </div>
+
+  <div class="note" style="margin-top:14px;">I did not push directly to <code>main</code>. Every change went through a pull request, including the small ones. The wiki and the project board are the trail of how the project was built, not decoration.</div>
+  <div class="release-strip">
+    <span class="label">release artifacts</span>
+    <span class="item">v1.0 tag</span>
+    <span class="item">public Docker image</span>
+    <span class="item">README · INSTALL · MANUAL</span>
+    <span class="item">green CI</span>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">11 / 15</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="kicker">Live demo</div>
+  <h2 class="title">What I will show you</h2>
+  <p class="lead">A short loop: start, create, read, update, stop, start again, delete. Then one deliberate error.</p>
+
+  <div class="cols cols-60-40">
+    <div class="terminal">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>demo</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/status.sh
+<span class="t-muted">$</span> ./scripts/start.sh          <span class="t-muted"># second run</span>
+
+<span class="t-muted">$</span> ./sis add --id 1001 --name Ali --surname Yilmaz \
+    --dept CSE --email ali@school.edu
+<span class="t-muted">$</span> ./sis list
+<span class="t-muted">$</span> ./sis update --id 1001 --dept AI
+<span class="t-muted">$</span> ./sis get --id 1001
+
+<span class="t-muted">$</span> ./scripts/stop.sh &amp;&amp; ./scripts/start.sh
+<span class="t-muted">$</span> ./sis list                  <span class="t-muted"># the row is still there</span>
+
+<span class="t-muted">$</span> ./sis delete --id 1001
+<span class="t-muted">$</span> ./sis get --id 9999; echo $?  <span class="t-muted"># 3</span></pre>
+    </div>
+    <div>
+      <h3 class="subhead">What to watch for</h3>
+      <ul class="checklist">
+        <li>The second <code>start.sh</code> recreates nothing.</li>
+        <li>The row survives <code>stop.sh</code> + <code>start.sh</code>.</li>
+        <li><code>reset.sh</code> gives a clean database.</li>
+        <li>A missing ID returns <b>3</b>, not a stack trace.</li>
+      </ul>
+      <div class="note" style="margin-top:13px;">If the network is down, the demo still works: the image and the volume are already local.</div>
+    </div>
+  </div>
+  <div class="path">
+    <span class="label">demo timeline · 6 minutes</span>
+    <span class="item">status · 30s</span><span class="arrow">→</span>
+    <span class="item">start twice · 60s</span><span class="arrow">→</span>
+    <span class="item">CRUD · 2m</span><span class="arrow">→</span>
+    <span class="item">stop / start · 1m</span><span class="arrow">→</span>
+    <span class="item">reset + error · 1m</span>
+  </div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">12 / 15</span></div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <div class="kicker">What went wrong</div>
+  <h2 class="title">Five bugs I had to earn</h2>
+  <p class="lead">None of these were in the plan. All of them are in the commit history.</p>
+
+  <div class="problem-grid">
+    <div class="problem">
+      <h3>libpqxx 6.4.5 is not 7.x</h3>
+      <p><code>pqxx::connection</code> is a <code>using</code> alias, not a class, so the forward declaration failed. <span class="fix">Fix: include &lt;pqxx/connection&gt; instead.</span></p>
+    </div>
+    <div class="problem">
+      <h3>PostgreSQL 18 moved PGDATA</h3>
+      <p><code>postgres:latest</code> could not start on the existing volume. <span class="fix">Fix: set <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</span></p>
+    </div>
+    <div class="problem">
+      <h3><code>docker exec -i</code> ate the script's stdin</h3>
+      <p>The wrapper stopped after the first command in the script. <span class="fix">Fix: remove <code>-i</code>; the CLI never reads stdin.</span></p>
+    </div>
+    <div class="problem">
+      <h3><code>.env</code> overwrote exported variables</h3>
+      <p><code>POSTGRES_IMAGE=... ./start.sh</code> was ignored. <span class="fix">Fix: parse <code>.env</code>; only apply variables that are unset.</span></p>
+    </div>
+    <div class="problem wide">
+      <h3>Logs arrived before the command output</h3>
+      <p>When stdout was redirected, log lines appeared first. <span class="fix">Fix: <code>std::cout &lt;&lt; std::unitbuf</code> in <code>main()</code>.</span></p>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>None of these were logic bugs.</b> All five were assumptions about versions, interfaces, or defaults. That is what system programming means to me now.</div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">13 / 15</span></div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <div class="kicker">What I took away</div>
+  <h2 class="title">If I built it again</h2>
+
+  <div class="cols cols-55-45">
+    <div>
+      <div class="quote">“I thought the hard part would be the C++. <span>It was the environment.</span>”</div>
+      <div class="card accent">
+        <h3>What I would add next</h3>
+        <p>Authentication, pagination, JSON output, and a real migration tool — the things a single-user CLI does not need yet.</p>
+      </div>
+    </div>
+    <div class="lesson-list">
+      <div class="lesson"><span class="m">01</span><span>Writing the orchestration by hand taught me more than using Compose would have.</span></div>
+      <div class="lesson"><span class="m">02</span><span>Validation belongs on both sides: clear errors in the CLI, hard guarantees in SQL.</span></div>
+      <div class="lesson"><span class="m">03</span><span>Exit codes are an API. Once they were stable, the scripts and CI became simple.</span></div>
+      <div class="lesson"><span class="m">04</span><span>Version differences are real. The CI pin is a compatibility decision, not laziness.</span></div>
+      <div class="lesson"><span class="m">05</span><span>The demo is part of the project. A clean start and a reset path matter as much as the code.</span></div>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>The code itself is small.</b> The discipline around it — tests, CI, documentation, one-command setup — is the part I am actually proud of.</div>
+  <div class="footer"><span>Student Information System · CENG 303</span><span class="num">14 / 15</span></div>
+</section>
+
+<!-- 15 -->
+<section class="slide end-slide">
+  <div class="kicker">CENG 303 · Term Project</div>
+  <h1 class="hero">Thank you.</h1>
+  <p class="lead" style="text-align:center; margin-top:10px;">Questions?</p>
+
+  <div class="end-links">
+    <div class="end-link"><strong>GitHub</strong>github.com/hmzrn65/sis-project</div>
+    <div class="end-link"><strong>Docker Hub</strong>hub.docker.com/r/hmzrn/sis-project-app</div>
+    <div class="end-link"><strong>Contact</strong>hamza.eren@stu.fbu.edu.tr</div>
+  </div>
+  <p class="small" style="margin-top:22px; color:var(--muted);">The stack is running — I can show any command live.</p>
+</section>
+
+</body>
+</html>

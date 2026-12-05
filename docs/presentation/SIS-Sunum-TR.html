@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Öğrenci Bilgi Sistemi — CENG 303 Dönem Projesi</title>
+<link rel="stylesheet" href="slides.css">
+</head>
+<body>
+
+<!-- 01 -->
+<section class="slide title-slide">
+  <div class="title-grid">
+    <div>
+      <div class="kicker">CENG 303 · Sistem Programlama · Dönem Projesi</div>
+      <h1 class="hero">Öğrenci<br>Bilgi<br>Sistemi</h1>
+      <p class="hero-sub">Docker üzerinde çalışan, PostgreSQL destekli bir C++17 komut satırı uygulaması. Orkestrasyonun tamamı saf Bash.</p>
+      <div class="meta">
+        <div><span>Öğrenci</span><strong>Hamza EREN</strong></div>
+        <div><span>Numara</span><strong>240304304</strong></div>
+        <div><span>Tarih</span><strong>Aralık 2026</strong></div>
+      </div>
+      <div class="title-foot">github.com/hmzrn65/sis-project &nbsp;·&nbsp; hub.docker.com/r/hmzrn/sis-project-app</div>
+    </div>
+    <div class="terminal">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>sis — bash</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/start.sh
+<span class="t-green">==&gt;</span> PostgreSQL is ready
+<span class="t-green">==&gt;</span> SIS is ready.
+
+<span class="t-muted">$</span> ./sis list
+<span class="t-blue">ID</span>    <span class="t-blue">NAME</span>          <span class="t-blue">DEPARTMENT</span>
+1001  Ali Yilmaz    CSE
+1002  Zeynep Kaya   AI</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="slide">
+  <div class="kicker">Ödev</div>
+  <h2 class="title">Ödev aslında ne istiyordu?</h2>
+  <p class="lead">Bir öğrenci kayıt sistemi yapın — ama ortamı sonradan düşünülecek bir ayrıntı değil, problemin parçası haline getirin.</p>
+
+  <div class="cols">
+    <div>
+      <h3 class="subhead">Katı kısıtlar</h3>
+      <ul class="checklist">
+        <li>İki konteyner: resmî PostgreSQL imajı ve kendi C++ uygulamam.</li>
+        <li>Özel ağ; veritabanı portu host'a hiç açılmayacak.</li>
+        <li>Normal kapatmada verinin kalması için named volume.</li>
+        <li><code>docker-compose.yml</code> yok — orkestrasyon elle yazılacak.</li>
+        <li>Beş Bash script'i: <code>start</code>, <code>stop</code>, <code>reset</code>, <code>status</code>, <code>push</code>.</li>
+        <li><code>start.sh</code> idempotent olacak ve <code>pg_isready</code> ile PostgreSQL'i bekleyecek.</li>
+      </ul>
+    </div>
+    <div class="goal-stack">
+      <div class="card accent">
+        <h3>Tekrarlanabilir</h3>
+        <p>Temiz bir Ubuntu VM'de tek komut. Elle SQL yok, gizli kurulum adımı yok.</p>
+      </div>
+      <div class="card accent">
+        <h3>Güvenli</h3>
+        <p>Uygulamada doğrulama, veritabanında <code>CHECK</code> kısıtları. Yazma işlemleri transaction içinde.</p>
+      </div>
+      <div class="card accent">
+        <h3>Test edilebilir</h3>
+        <p>Veritabanı gerektirmeyen unit testler, gerçek PostgreSQL'e karşı integration testleri ve uçtan uca CI işi.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="pullquote">“İşin ilginç kısmı CRUD değildi. Ortamı yola getirmekti.”</div>
+  <div class="acceptance">
+    <span class="label">kabul kontrolleri</span>
+    <span class="item">start iki kez</span>
+    <span class="item">CRUD çalışıyor</span>
+    <span class="item">stop → start veriyi koruyor</span>
+    <span class="item">reset temiz</span>
+    <span class="item">shellcheck temiz</span>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">02 / 15</span></div>
+</section>
+
+<!-- 03 -->
+<section class="slide">
+  <div class="kicker">Tasarım</div>
+  <h2 class="title">Projeyi şekillendiren üç karar</h2>
+  <p class="lead">Bu kararları başta verdim; gördüğünüz kodun çoğu bu üç seçimden geliyor.</p>
+
+  <div class="decision-grid">
+    <div class="decision">
+      <div class="dnum">01</div>
+      <h3>Uzun ömürlü uygulama konteyneri</h3>
+      <p><code>sleep infinity</code> ile bir kez başlıyor; her komut <code>docker exec</code> ile içeride çalışıyor. CRUD döngüsünde konteyner açma maliyeti yok, <code>start.sh</code> da doğal olarak idempotent kalıyor.</p>
+    </div>
+    <div class="decision">
+      <div class="dnum">02</div>
+      <h3>Compose yok</h3>
+      <p>Ödev yasaklıyordu. Orkestrasyonu Bash ile yazmak; ağ, volume, health check ve temizliği YAML'ın arkasına saklamak yerine gerçekten anlamamı sağladı.</p>
+    </div>
+    <div class="decision">
+      <div class="dnum">03</div>
+      <h3>Veritabanı özel kalıyor</h3>
+      <p><code>sis-db</code>'ye yalnızca uygulama konteyneri <code>sis-net</code> üzerinden erişebiliyor. PostgreSQL için host portu yok; tek giriş yolu CLI.</p>
+    </div>
+  </div>
+
+  <div class="note"><b>Ödünleşim:</b> uzun ömürlü konteyner boşta biraz bellek kullanıyor. Bir CLI aracı ve canlı demo için hızlı komutlar buna değer.</div>
+  <div class="acceptance">
+    <span class="label">ne kazandırıyor?</span>
+    <span class="item">hızlı komutlar</span>
+    <span class="item">host'a kapalı veritabanı</span>
+    <span class="item">yedeklenecek tek volume</span>
+    <span class="item">gizli YAML yok</span>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">03 / 15</span></div>
+</section>
+
+<!-- 04 -->
+<section class="slide">
+  <div class="kicker">Mimari</div>
+  <h2 class="title">Parçalar birbirine nasıl bağlanıyor?</h2>
+  <p class="lead">İki konteyner, tek özel ağ, tek named volume. Her okun arkasında elle kurduğum bir bağlantı var.</p>
+
+  <div class="arch">
+    <div class="node host">
+      <div class="node-label">Host</div>
+      <h3>Sizin terminaliniz</h3>
+      <p><code>./sis</code> wrapper<br><code>scripts/*.sh</code></p>
+    </div>
+    <div class="arch-link"><span>docker exec</span><div class="line"></div></div>
+    <div class="network">
+      <div class="network-label">private bridge network · sis-net</div>
+      <div class="net-grid">
+        <div class="node app">
+          <div class="node-label">Konteyner 1</div>
+          <h3>sis-app</h3>
+          <p>C++17 binary<br>libpqxx 6.4.5<br><code>PGHOST=sis-db</code></p>
+        </div>
+        <div class="arch-link"><span>libpq</span><div class="line"></div></div>
+        <div class="node db">
+          <div class="node-label">Konteyner 2</div>
+          <h3>sis-db</h3>
+          <p>postgres:16-alpine<br>host'a açık port yok</p>
+          <div class="volume">volume · sis-db-data</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arch-notes">
+    <div><span class="dotmark"></span>Wrapper host'u temiz tutuyor; binary yalnızca imajın içinde çalışıyor.</div>
+    <div><span class="dotmark"></span><code>db/schema.sql</code> derleme sırasında binary'ye gömülüyor ve ilk kullanımda oluşturuluyor.</div>
+    <div><span class="dotmark"></span><code>stop.sh</code> volume'ü koruyor; yalnızca <code>reset.sh</code> siliyor.</div>
+  </div>
+  <div class="path">
+    <span class="label">istek yolu</span>
+    <span class="item">./sis add</span><span class="arrow">→</span>
+    <span class="item">wrapper</span><span class="arrow">→</span>
+    <span class="item">docker exec</span><span class="arrow">→</span>
+    <span class="item">sis-app</span><span class="arrow">→</span>
+    <span class="item">libpq</span><span class="arrow">→</span>
+    <span class="item">sis-db</span><span class="arrow">→</span>
+    <span class="item">volume</span>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">04 / 15</span></div>
+</section>
+
+<!-- 05 -->
+<section class="slide">
+  <div class="kicker">Orkestrasyon</div>
+  <h2 class="title"><code>start.sh</code> aynı zamanda kabul testi</h2>
+  <p class="lead">Asıl önemli olan ikinci çalıştırma: hiçbir şeyi değiştirmemeli, ama çalışan bir stack bırakmalı.</p>
+
+  <div class="cols cols-55-45">
+    <div>
+      <h3 class="subhead">Altı adım</h3>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><div class="txt">Ağı oluştur; varsa atla.</div></div>
+        <div class="step"><div class="n">2</div><div class="txt"><code>sis-db</code>'yi named volume ile oluştur/başlat.</div></div>
+        <div class="step"><div class="n">3</div><div class="txt"><code>pg_isready</code> için en fazla 60 saniye bekle.</div></div>
+        <div class="step"><div class="n">4</div><div class="txt">İmaj yoksa derle.</div></div>
+        <div class="step"><div class="n">5</div><div class="txt"><code>sis-app</code>'i oluştur/başlat.</div></div>
+        <div class="step"><div class="n">6</div><div class="txt"><code>sis init</code> ile şemayı hazırla.</div></div>
+      </div>
+      <div class="script-row">
+        <span class="pill">stop.sh · volume kalır</span>
+        <span class="pill amber">reset.sh · volume silinir</span>
+        <span class="pill">status.sh · salt okunur</span>
+        <span class="pill">push.sh · build + smoke + push</span>
+      </div>
+    </div>
+    <div class="terminal small" style="align-self:start;">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>ikinci çalıştırma</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/start.sh
+<span class="t-green">==&gt;</span> Network sis-net already exists
+<span class="t-green">==&gt;</span> Database container sis-db is already running
+<span class="t-green">==&gt;</span> PostgreSQL is ready
+<span class="t-green">==&gt;</span> Application image ... already exists
+<span class="t-green">==&gt;</span> Application container sis-app is already running
+<span class="t-green">==&gt;</span> SIS is ready. Try: ./sis list
+
+<span class="t-muted">$</span> ./sis list
+<span class="t-blue">ID</span>    <span class="t-blue">NAME</span>          <span class="t-blue">DEPARTMENT</span>
+1001  Ali Yilmaz    CSE
+1002  Zeynep Kaya   AI</pre>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>Her adım önce durumu kontrol ediyor.</b> İdempotency hikâyesi bundan ibaret — flag yok, “zaten başlatıldı” dosyası yok.</div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">05 / 15</span></div>
+</section>
+
+<!-- 06 -->
+<section class="slide">
+  <div class="kicker">Uygulama</div>
+  <h2 class="title">Küçük katmanlar, her biri tek iş</h2>
+  <p class="lead">Bu ayrım süs değil: doğrulama testlerinin veritabanı olmadan çalışmasını sağlayan şey bu.</p>
+
+  <div class="cols cols-60-40">
+    <div>
+      <div class="layer-stack">
+        <div class="layer"><span class="idx">01</span><div><h3>CLI</h3><p>Flag'leri ayrıştır, yardım yazdır</p></div><code>cli.cpp</code></div>
+        <div class="layer"><span class="idx">02</span><div><h3>Uygulama</h3><p>Komutları dağıt</p></div><code>app.cpp</code></div>
+        <div class="layer"><span class="idx">03</span><div><h3>Doğrulama</h3><p>İsim, ID, e-posta kuralları</p></div><code>validation.cpp</code></div>
+        <div class="layer"><span class="idx">04</span><div><h3>Veritabanı</h3><p>libpqxx, transaction'lar</p></div><code>database.cpp</code></div>
+        <div class="layer"><span class="idx">05</span><div><h3>Loglama</h3><p>UTC zaman damgası, seviyeler</p></div><code>logger.cpp</code></div>
+        <div class="layer"><span class="idx">06</span><div><h3>Model &amp; hatalar</h3><p>Kayıt ve çıkış kodları</p></div><code>student.hpp</code></div>
+      </div>
+    </div>
+    <div>
+      <div class="codeblock"><span class="com">// Her yazma tek bir transaction.</span>
+<span class="type">pqxx::work</span> tx{conn};
+tx.exec_params(
+  <span class="str">"UPDATE students SET department = $1 WHERE id = $2"</span>,
+  department, id);
+tx.commit();</div>
+      <div class="note" style="margin-top:11px;">Doğrulama veritabanına hiç dokunmadığı için <b>19 unit test milisaniyeler içinde</b> çalışıyor. PostgreSQL'e ihtiyaç duyan tek katman veritabanı.</div>
+      <div class="card accent" style="margin-top:15px;">
+        <h3>Neden bu ayrım?</h3>
+        <p>CLI libpq'ya hiç dokunmuyor, veritabanı katmanı hiç flag ayrıştırmıyor. Her parça tek başına test edilebiliyor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">06 / 15</span></div>
+</section>
+
+<!-- 07 -->
+<section class="slide">
+  <div class="kicker">Veri</div>
+  <h2 class="title">Veritabanı son savunma hattı</h2>
+  <p class="lead">CLI anlaşılır bir hata veriyor. Ama başka bir istemci yazarsa veriyi şema koruyor.</p>
+
+  <div class="cols cols-55-45">
+    <div class="codeblock"><span class="kw">CREATE TABLE IF NOT EXISTS</span> students (
+  id          BIGINT       PRIMARY KEY <span class="type">CHECK</span> (id &gt; 0),
+  name        VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(name)) &gt; 0),
+  surname     VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(surname)) &gt; 0),
+  department  VARCHAR(100) <span class="kw">NOT NULL</span> <span class="type">CHECK</span> (length(btrim(department)) &gt; 0),
+  email       VARCHAR(254) <span class="kw">NOT NULL UNIQUE</span>
+              <span class="type">CHECK</span> (position(<span class="str">'@'</span> IN email) &gt; 1),
+  created_at  TIMESTAMPTZ  <span class="kw">NOT NULL DEFAULT</span> now(),
+  updated_at  TIMESTAMPTZ  <span class="kw">NOT NULL DEFAULT</span> now()
+);</div>
+    <div>
+      <h3 class="subhead">İki katman doğrulama</h3>
+      <ul class="checklist">
+        <li><b>Uygulama:</b> trim, uzunluk, kontrol karakterleri, e-posta biçimi ve alan adı, pozitif ID.</li>
+        <li><b>Veritabanı:</b> <code>NOT NULL</code>, <code>CHECK</code>, <code>UNIQUE</code>, primary key.</li>
+        <li><b>Neden ikisi?</b> CLI problemi açıklayabiliyor; veritabanı ise garanti ediyor.</li>
+      </ul>
+      <div class="note" style="margin-top:13px;"><code>db/schema.sql</code> tek doğruluk kaynağı. Binary'ye gömülüyor ve <code>ensure_schema()</code> her komutta çalışıyor — ilk kullanım tabloyu oluşturuyor, sonrakiler no-op.</div>
+    </div>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">07 / 15</span></div>
+</section>
+
+<!-- 08 -->
+<section class="slide">
+  <div class="kicker">Hata da bir özellik</div>
+  <h2 class="title">Script'lerin anlayacağı hatalar</h2>
+  <p class="lead">Olmayan öğrenci bir çökme değil. Kendi çıkış kodu olan öngörülebilir bir sonuç.</p>
+
+  <div class="code-grid">
+    <div class="code-chip"><div class="n">0</div><div><h3>Başarı</h3><p>Komut tamamlandı.</p></div></div>
+    <div class="code-chip"><div class="n">2</div><div><h3>Kullanım / doğrulama</h3><p>Hatalı e-posta, eksik flag.</p></div></div>
+    <div class="code-chip"><div class="n">3</div><div><h3>Bulunamadı</h3><p>O ID'ye sahip öğrenci yok.</p></div></div>
+    <div class="code-chip"><div class="n">4</div><div><h3>Veritabanı</h3><p>Bağlantı veya SQL hatası.</p></div></div>
+    <div class="code-chip"><div class="n">5</div><div><h3>Çakışma</h3><p>Tekrar eden ID veya e-posta.</p></div></div>
+    <div class="code-chip"><div class="n">1</div><div><h3>Beklenmeyen</h3><p>Yakalayamadığım her şey.</p></div></div>
+  </div>
+
+  <div class="cols cols-55-45" style="margin-top:14px;">
+    <div class="terminal small">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>çıkış kodları</span></div>
+      <pre><span class="t-muted">$</span> ./sis get --id 9999
+<span class="t-red">error:</span> student not found: 9999
+
+<span class="t-muted">$</span> echo $?
+3</pre>
+    </div>
+    <div>
+      <p class="small" style="font-size:13.5px; line-height:1.45; color:var(--muted); margin:4px 0 0;">Bash ve CI İngilizce metni ayrıştırmak yerine sayıya göre dallanabiliyor. Tekrar eden satır <b>5</b>, ulaşılamayan veritabanı <b>4</b>, hatalı e-posta <b>2</b> döndürüyor.</p>
+      <div class="note" style="margin-top:12px;">Aynı kurallar integration testlerinde de kullanılıyor; yani çıkış kodları kazara değil, sözleşmenin parçası.</div>
+    </div>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">08 / 15</span></div>
+</section>
+
+<!-- 09 -->
+<section class="slide">
+  <div class="kicker">Testler</div>
+  <h2 class="title">Gerçekten neyi doğruladım?</h2>
+  <p class="lead">Unit testler kuralları kontrol ediyor. Integration testler SQL'i gerçek PostgreSQL'e karşı çalıştırıyor.</p>
+
+  <div class="test-grid">
+    <div class="test-card">
+      <div class="num">19</div>
+      <h3>Unit testler — veritabanı yok</h3>
+      <ul>
+        <li>ID kuralları: pozitif, sayısal, aralık.</li>
+        <li>İsim ve bölüm: boş, uzunluk, kontrol karakterleri.</li>
+        <li>E-posta biçimi, alan adı ve normalizasyon.</li>
+        <li>Trim ve büyük/küçük harf.</li>
+      </ul>
+    </div>
+    <div class="test-card">
+      <div class="num">11</div>
+      <h3>Integration testler — gerçek PostgreSQL</h3>
+      <ul>
+        <li>Şema idempotency ve add/get.</li>
+        <li>Listeleme ve bölüm filtresi.</li>
+        <li>Kısmi güncelleme ve silme.</li>
+        <li>Tekrar eden ID ve e-posta.</li>
+        <li>Başarısız insert sonrası rollback.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="cols cols-55-45" style="margin-top:13px;">
+    <div class="terminal small">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>test çalışması</span></div>
+      <pre><span class="t-muted">$</span> ctest --test-dir build --output-on-failure
+100% tests passed, 0 tests failed out of 19
+
+<span class="t-muted">$</span> SIS_INTEGRATION=1 ./build/sis_integration_tests
+<span class="t-green">11/11 tests passed.</span></pre>
+    </div>
+    <div class="note" style="margin-top:0;">En sevdiğim test rollback testi: bilerek hatalı bir insert yapıyorum, sonra satır sayısının değişmediğini kontrol ediyorum. Transaction'ın gerçek olduğunu kanıtlayan test bu.</div>
+  </div>
+  <div class="note" style="margin-top:13px;"><b>Henüz test edilmedi:</b> eşzamanlı yazıcılar, transaction ortasında bağlantı kopması veya yük. Bu kapsamda doğrulukta durdum; üretime hazır demeden önce bunları eklerdim.</div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">09 / 15</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Sürekli entegrasyon</div>
+  <h2 class="title">Her push'ta dört iş</h2>
+  <p class="lead">Pipeline değerlendiricinin yapacaklarını tekrarlıyor: derle, test et, çalıştır, bilerek boz.</p>
+
+  <div class="pipeline">
+    <div class="pipe"><div class="num">JOB 01</div><h3>shellcheck</h3><p>Her push'ta bütün script'ler.</p></div>
+    <div class="pipe"><div class="num">JOB 02</div><h3>build &amp; test</h3><p>Derleme, 19 unit ve PostgreSQL'e karşı 11 integration testi.</p></div>
+    <div class="pipe"><div class="num">JOB 03</div><h3>docker image</h3><p>İmajı derle ve smoke test çalıştır.</p></div>
+    <div class="pipe"><div class="num">JOB 04</div><h3>end-to-end</h3><p>start iki kez, CRUD, stop/start sonrası kalıcılık, reset.</p></div>
+  </div>
+
+  <div class="cols cols-60-40" style="margin-top:16px;">
+    <div class="card amber">
+      <h3>Neden Ubuntu 22.04'e sabitledim?</h3>
+      <p><code>ubuntu-latest</code> 26.04'e, libpqxx 7.10'a geçti. Binary <code>main()</code> sonrası static destruction sırasında double free yapıyordu. 22.04'e sabitlemek runtime imajıyla — libpqxx 6.4.5 — eşleşiyor ve farkı saklamak yerine CI'ı dürüst tutuyor.</p>
+    </div>
+    <div>
+      <div class="badge"><span class="dot green"></span> main ve develop'ta CI yeşil</div>
+      <p class="small" style="margin-top:11px; color:var(--muted);">Son main çalışması: <code>47529686154</code><br>Workflow: <code>.github/workflows/ci.yml</code></p>
+    </div>
+  </div>
+  <div class="takeaway"><b>Rozet süs değil.</b> Kırmızı bir iş merge'i durduruyor; e2e işi demodaki komutların aynısını çalıştırıyor.</div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">10 / 15</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Süreç</div>
+  <h2 class="title">Repo da teslimin parçası</h2>
+  <p class="lead">Kod ürün. Geçmiş ise nasıl yapıldığını gösteriyor — ve küçük, incelenebilir adımlarla çalışabildiğimi.</p>
+
+  <div class="flow">
+    <span class="chip">Issue</span><span class="arrow">→</span>
+    <span class="chip">feature/*</span><span class="arrow">→</span>
+    <span class="chip">Pull request</span><span class="arrow">→</span>
+    <span class="chip">Review</span><span class="arrow">→</span>
+    <span class="chip">develop</span><span class="arrow">→</span>
+    <span class="chip">main</span><span class="arrow">→</span>
+    <span class="chip">v1.0</span>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="num">46</div><div class="lbl">Commit</div></div>
+    <div class="stat"><div class="num">10</div><div class="lbl">Issue</div></div>
+    <div class="stat"><div class="num">12</div><div class="lbl">Pull request</div></div>
+    <div class="stat"><div class="num">12</div><div class="lbl">Review</div></div>
+    <div class="stat"><div class="num">15</div><div class="lbl">Wiki commit</div></div>
+    <div class="stat"><div class="num">20+</div><div class="lbl">Board hareketi</div></div>
+  </div>
+
+  <div class="note" style="margin-top:14px;"><code>main</code>'e doğrudan push yapmadım. Küçük olanlar dahil her değişiklik PR'dan geçti. Wiki ve proje panosu, projenin nasıl yapıldığının izi; süs değil.</div>
+  <div class="release-strip">
+    <span class="label">teslim çıktıları</span>
+    <span class="item">v1.0 tag</span>
+    <span class="item">public Docker imajı</span>
+    <span class="item">README · INSTALL · MANUAL</span>
+    <span class="item">yeşil CI</span>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">11 / 15</span></div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="kicker">Canlı demo</div>
+  <h2 class="title">Size ne göstereceğim?</h2>
+  <p class="lead">Kısa bir döngü: başlat, ekle, oku, güncelle, durdur, tekrar başlat, sil. Sonra bilerek bir hata.</p>
+
+  <div class="cols cols-60-40">
+    <div class="terminal">
+      <div class="bar"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><span>demo</span></div>
+      <pre><span class="t-muted">$</span> ./scripts/status.sh
+<span class="t-muted">$</span> ./scripts/start.sh          <span class="t-muted"># ikinci çalıştırma</span>
+
+<span class="t-muted">$</span> ./sis add --id 1001 --name Ali --surname Yilmaz \
+    --dept CSE --email ali@school.edu
+<span class="t-muted">$</span> ./sis list
+<span class="t-muted">$</span> ./sis update --id 1001 --dept AI
+<span class="t-muted">$</span> ./sis get --id 1001
+
+<span class="t-muted">$</span> ./scripts/stop.sh &amp;&amp; ./scripts/start.sh
+<span class="t-muted">$</span> ./sis list                  <span class="t-muted"># satır hâlâ burada</span>
+
+<span class="t-muted">$</span> ./sis delete --id 1001
+<span class="t-muted">$</span> ./sis get --id 9999; echo $?  <span class="t-muted"># 3</span></pre>
+    </div>
+    <div>
+      <h3 class="subhead">Neye bakmalısınız?</h3>
+      <ul class="checklist">
+        <li>İkinci <code>start.sh</code> hiçbir şeyi yeniden oluşturmuyor.</li>
+        <li>Satır <code>stop.sh</code> + <code>start.sh</code> sonrası duruyor.</li>
+        <li><code>reset.sh</code> temiz bir veritabanı veriyor.</li>
+        <li>Olmayan ID <b>3</b> döndürüyor, stack trace değil.</li>
+      </ul>
+      <div class="note" style="margin-top:13px;">İnternet yoksa demo yine çalışır: imaj ve volume zaten yerelde.</div>
+    </div>
+  </div>
+  <div class="path">
+    <span class="label">demo akışı · 6 dakika</span>
+    <span class="item">status · 30 sn</span><span class="arrow">→</span>
+    <span class="item">start iki kez · 60 sn</span><span class="arrow">→</span>
+    <span class="item">CRUD · 2 dk</span><span class="arrow">→</span>
+    <span class="item">stop / start · 1 dk</span><span class="arrow">→</span>
+    <span class="item">reset + hata · 1 dk</span>
+  </div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">12 / 15</span></div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <div class="kicker">Nerede tökezledim?</div>
+  <h2 class="title">Beş hatayı bedavaya öğrenmedim</h2>
+  <p class="lead">Hiçbiri planda yoktu. Hepsi commit geçmişinde var.</p>
+
+  <div class="problem-grid">
+    <div class="problem">
+      <h3>libpqxx 6.4.5, 7.x değil</h3>
+      <p><code>pqxx::connection</code> bir <code>using</code> alias'ı, sınıf değil; forward declaration patladı. <span class="fix">Çözüm: <code>&lt;pqxx/connection&gt;</code> include etmek.</span></p>
+    </div>
+    <div class="problem">
+      <h3>PostgreSQL 18 PGDATA'yı taşıdı</h3>
+      <p><code>postgres:latest</code> mevcut volume üzerinde başlamadı. <span class="fix">Çözüm: <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</span></p>
+    </div>
+    <div class="problem">
+      <h3><code>docker exec -i</code> script'in stdin'ini yedi</h3>
+      <p>Wrapper script'teki ilk komuttan sonra durdu. <span class="fix">Çözüm: <code>-i</code> kaldırıldı; CLI zaten stdin okumuyor.</span></p>
+    </div>
+    <div class="problem">
+      <h3><code>.env</code> dışarıdan verilen değişkeni ezdi</h3>
+      <p><code>POSTGRES_IMAGE=... ./start.sh</code> yok sayıldı. <span class="fix">Çözüm: <code>.env</code> parse ediliyor; yalnızca tanımsız değişkenler uygulanıyor.</span></p>
+    </div>
+    <div class="problem wide">
+      <h3>Loglar komut çıktısından önce geldi</h3>
+      <p>stdout yönlendirildiğinde log satırları önce görünüyordu. <span class="fix">Çözüm: <code>main()</code> içinde <code>std::cout &lt;&lt; std::unitbuf</code>.</span></p>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>Hiçbiri mantık hatası değildi.</b> Beşi de sürümler, arayüzler ya da varsayılanlarla ilgili yanlış kabullerdi. Sistem programlama benim için artık tam olarak bu.</div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">13 / 15</span></div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <div class="kicker">Bana ne kaldı?</div>
+  <h2 class="title">Tekrar yapsam neyi farklı yapardım?</h2>
+
+  <div class="cols cols-55-45">
+    <div>
+      <div class="quote">“Zor kısmın C++ olacağını sanıyordum. <span>Meğer ortammış.</span>”</div>
+      <div class="card accent">
+        <h3>Sırada ne var?</h3>
+        <p>Kimlik doğrulama, sayfalama, JSON çıktısı ve gerçek bir migration aracı — tek kullanıcılı bir CLI'ın henüz ihtiyaç duymadıkları.</p>
+      </div>
+    </div>
+    <div class="lesson-list">
+      <div class="lesson"><span class="m">01</span><span>Orkestrasyonu elle yazmak, Compose kullanmaktan daha çok şey öğretti.</span></div>
+      <div class="lesson"><span class="m">02</span><span>Doğrulama iki tarafta olmalı: CLI'da anlaşılır hata, SQL'de sert garanti.</span></div>
+      <div class="lesson"><span class="m">03</span><span>Çıkış kodları bir API. Sabitlendiklerinde script'ler ve CI basitleşti.</span></div>
+      <div class="lesson"><span class="m">04</span><span>Sürüm farkları gerçek. CI sabitlemesi tembellik değil, uyumluluk kararı.</span></div>
+      <div class="lesson"><span class="m">05</span><span>Demo da projenin parçası. Temiz başlangıç ve reset yolu, kod kadar önemli.</span></div>
+    </div>
+  </div>
+
+  <div class="takeaway"><b>Kodun kendisi küçük.</b> Etrafındaki disiplin — testler, CI, dokümantasyon, tek komutla kurulum — asıl gurur duyduğum kısım.</div>
+  <div class="footer"><span>Öğrenci Bilgi Sistemi · CENG 303</span><span class="num">14 / 15</span></div>
+</section>
+
+<!-- 15 -->
+<section class="slide end-slide">
+  <div class="kicker">CENG 303 · Dönem Projesi</div>
+  <h1 class="hero">Teşekkürler.</h1>
+  <p class="lead" style="text-align:center; margin-top:10px;">Sorular?</p>
+
+  <div class="end-links">
+    <div class="end-link"><strong>GitHub</strong>github.com/hmzrn65/sis-project</div>
+    <div class="end-link"><strong>Docker Hub</strong>hub.docker.com/r/hmzrn/sis-project-app</div>
+    <div class="end-link"><strong>İletişim</strong>hamza.eren@stu.fbu.edu.tr</div>
+  </div>
+  <p class="small" style="margin-top:22px; color:var(--muted);">Stack çalışıyor — istediğiniz komutu canlı gösterebilirim.</p>
+</section>
+
+</body>
+</html>
