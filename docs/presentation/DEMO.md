@@ -28,6 +28,9 @@ Demo verisini yükleyin (sunum sırasında tekrar eklenecekse bu adımı atlayı
 
 Yedek olarak bu dosyadaki çıktıların ekran görüntüsünü alın.
 
+> Önceki provadan kalan kayıt olabilir; temiz başlamak için `./sis delete --id 2001`
+> (veya `./scripts/reset.sh --force && ./scripts/start.sh`) ile sıfırlayın.
+
 ---
 
 ## 1. Durum raporu (30 sn)
@@ -153,7 +156,30 @@ değiştiğini doğruluyor."
 
 ---
 
-## 6. Hata yolları (40 sn)
+## 6. Silme ve doğrulama (30 sn)
+
+```bash
+./sis delete --id 2001
+./sis get --id 2001; echo "exit=$?"
+```
+
+Beklenen:
+
+```
+Student deleted: 2001
+2026-12-04T11:52:00Z [INFO] student deleted id=2001
+error: student not found: 2001
+exit=3
+```
+
+**Anlatım:** "Kaydı sildim; silme de tek transaction ve etkilenen satır
+`RETURNING id` ile doğrulanıyor. Az önce eklediğim 2001'i şimdi `get` ile
+istediğimde kayıt yok; program çökmüyor, anlamlı hata ve çıkış kodu veriyor.
+CRUD döngüsü böylece tamamlandı: ekle, listele, güncelle, oku, sil."
+
+---
+
+## 7. Hata yolları (40 sn)
 
 ```bash
 ./sis get --id 9999; echo "exit=$?"
@@ -174,7 +200,7 @@ exit=2
 
 ---
 
-## 7. Kalıcılık (60 sn)
+## 8. Kalıcılık (60 sn)
 
 ```bash
 ./scripts/stop.sh
@@ -207,7 +233,7 @@ veri yerinde. `reset.sh` volume'ü de siler, o yüzden onay istiyor."
 
 ---
 
-## 8. Kapanış (20 sn)
+## 9. Kapanış (20 sn)
 
 ```bash
 ./sis --version
