@@ -94,8 +94,9 @@ ayarlanıyor. `stdout` yalnızca veri için ayrıldı, böylece `./sis list | gr
 gibi kullanımlar bozulmuyor.
 
 **16. Hata mesajları neden İngilizce?**
-Kod, dokümantasyon ve commit mesajları İngilizce; sunum Türkçe. Karışık dil
-kullanmamak için hata mesajlarını da İngilizce tuttum.
+Kod, dokümantasyon, commit mesajları ve sınıf sunumu İngilizce; Türkçe PDF
+anlama ve çalışma nüshasıdır. Karışık dil kullanmamak için hata mesajlarını da
+İngilizce tuttum.
 
 ## Test ve CI
 

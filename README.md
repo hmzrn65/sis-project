@@ -278,9 +278,9 @@ logging), `database.hpp` (libpqxx wrapper), `cli.hpp` (argument parsing),
 - [MANUAL.md](MANUAL.md) — command-by-command user manual
 - [docs/PROJE-PLANI.md](docs/PROJE-PLANI.md) — project plan and schedule (Turkish)
 - [docs/weekly/](docs/weekly/) — weekly progress notes
-- [Presentation, English (PDF)](docs/presentation/SIS-Presentation-EN.pdf) — the 15-slide deck used in class
-- [Presentation, Turkish (PDF)](docs/presentation/SIS-Sunum-TR.pdf) — study copy
-- [Demo script](docs/presentation/DEMO.md) and [Q&A notes](docs/presentation/QA.md)
+- [Presentation, English (PDF)](docs/presentation/SIS-Presentation-EN.pdf) — 16-slide step-by-step deck + guide + 16 speaker-note pages (33 pages), used in class
+- [Presentation, Turkish (PDF)](docs/presentation/SIS-Sunum-TR.pdf) — the same step-by-step deck with Turkish explanations and speaker notes (33 pages)
+- [Presentation guide (Turkish)](docs/presentation/SUNUM.md), [demo script](docs/presentation/DEMO.md) and [Q&A notes](docs/presentation/QA.md)
 
 ## Troubleshooting
 
